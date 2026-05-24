@@ -10,18 +10,17 @@ namespace CosmicIndifference.Items
     public class CosmicIndifference : ModItem
     {
         private static readonly SoundStyle MusicStyle = new SoundStyle("CosmicIndifference/Sounds/Music/CosmicIndifference");
-        private ActiveSound _activeMusic;
 
         public override void SetDefaults()
         {
             Item.width = 32;
             Item.height = 32;
             Item.useStyle = ItemUseStyleID.Shoot;
-            Item.useTime = 30;
-            Item.useAnimation = 30;
-            Item.autoReuse = true;
+            Item.useTime = 1;
+            Item.useAnimation = 1;
+            Item.autoReuse = false;
             Item.noMelee = true;
-            Item.channel = true;
+            Item.channel = false;
             Item.DamageType = DamageClass.Magic;
             Item.damage = 50;
             Item.knockBack = 5f;
@@ -34,27 +33,58 @@ namespace CosmicIndifference.Items
 
         public override void HoldItem(Player player)
         {
-            if (!player.channel)
-            {
-                _activeMusic?.Stop();
-                _activeMusic = null;
-                return;
-            }
+            var rhythm = RhythmSystem.Instance;
+            if (rhythm == null) return;
 
-            if (_activeMusic == null || !_activeMusic.IsPlaying)
-                _activeMusic = new ActiveSound(MusicStyle, player.Center);
+            if (!rhythm.IsActive)
+            {
+                if (rhythm.PlaybackTime > 0f)
+                    rhythm.ResumeRhythm(MusicStyle, player);
+                else
+                    rhythm.StartRhythm(MusicStyle, player);
+            }
         }
 
-        public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
+        public override void UpdateInventory(Player player)
         {
-            int projectileCount = 12;
+            if (player.HeldItem != Item)
+            {
+                var rhythm = RhythmSystem.Instance;
+                if (rhythm != null && rhythm.IsActive)
+                    rhythm.StopRhythm();
+            }
+        }
+
+        public override bool CanUseItem(Player player)
+        {
+            var rhythm = RhythmSystem.Instance;
+            if (rhythm == null || !rhythm.IsActive) return false;
+
+            if (rhythm.TryHit())
+                FireProjectiles(player);
+
+            return false;
+        }
+
+        private void FireProjectiles(Player player)
+        {
+            var rhythm = RhythmSystem.Instance;
+            var source = player.GetSource_ItemUse(Item);
+
+            // 基础1个弹幕，每5个perfect多1个，最多20个
+            int baseCount = 1;
+            int bonusCount = rhythm != null ? rhythm.StarCount : 0;
+            int projectileCount = System.Math.Min(baseCount + bonusCount, 20);
+
+            // 伤害乘以倍率
+            int damage = (int)(Item.damage * (rhythm?.DamageMultiplier ?? 1f));
+
             for (int i = 0; i < projectileCount; i++)
             {
                 float angle = MathHelper.TwoPi / projectileCount * i;
                 Vector2 dir = new Vector2((float)System.Math.Cos(angle), (float)System.Math.Sin(angle)) * Item.shootSpeed;
-                Projectile.NewProjectile(source, position, dir, type, damage, knockback, player.whoAmI);
+                Projectile.NewProjectile(source, player.Center, dir, Item.shoot, damage, Item.knockBack, player.whoAmI);
             }
-            return false;
         }
 
         public override void AddRecipes()
