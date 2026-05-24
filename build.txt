@@ -1,0 +1,3 @@
+displayName = 宇宙冷漠
+author = Player
+version = 0.1

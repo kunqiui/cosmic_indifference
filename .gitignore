@@ -1,0 +1,12 @@
+# tModLoader build output
+bin/
+obj/
+
+# 个人信息和敏感文件
+*.user
+*.suo
+.vs/
+
+# 不需要的系统文件
+Thumbs.db
+.DS_Store
